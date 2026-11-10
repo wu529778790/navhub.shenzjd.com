@@ -97,9 +97,17 @@ jobs:
               echo "FATAL: 找不到站点目录（1Panel 站点根可能又变了），拒绝部署，旧容器未动" >&2
               exit 1
             fi
-            ENV_FILE="$SITE_DIR/.env"
+            # 2026-11-11：.env 迁到站点同级 data/（index 是 OpenResty Web 根，
+            # .env 曾可被爬虫直读）。env 文件优先取 <站点>/data/.env，
+            # 缺失时回退 $SITE_DIR/.env 兼容旧布局；都没有就地失败（旧容器不动）。
+            DATA_ENV="$(dirname "$SITE_DIR")/data/.env"
+            if sudo test -f "$DATA_ENV"; then
+              ENV_FILE="$DATA_ENV"
+            else
+              ENV_FILE="$SITE_DIR/.env"
+            fi
             if [ ! -f "$ENV_FILE" ]; then
-              echo "FATAL: $ENV_FILE 不存在（站点目录: $SITE_DIR），拒绝部署，旧容器未动" >&2
+              echo "FATAL: $ENV_FILE 不存在（已查 $(dirname "$SITE_DIR")/data/.env 和 $SITE_DIR/.env），拒绝部署，旧容器未动" >&2
               exit 1
             fi
             # 幂等补齐 REVALIDATE_KEY：navagent 同步落库后调 /api/revalidate-nav
