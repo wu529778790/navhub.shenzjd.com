@@ -78,7 +78,7 @@ jobs:
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
-          password: ${{ secrets.DEPLOY_PASSWORD }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
             IMAGE="ghcr.io/${{ github.repository }}:latest"
             # 站点目录定位（2026-10-27）：1Panel 升级后 OpenResty 站点根从
