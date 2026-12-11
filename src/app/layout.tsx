@@ -88,6 +88,13 @@ export default function RootLayout({
           async
           src="https://unpkg.com/@wu529778790/site-navbar@latest/dist/site-navbar.wc.js"
         />
+        {/* 自建 Umami 统计（analytics.shenzjd.com） */}
+        <script
+          defer
+          src="https://analytics.shenzjd.com/script.js"
+          data-website-id="8a0e1f8d-19ba-4f77-846c-7ebb6e5353ee"
+          data-domains="navhub.shenzjd.com"
+        />
       </head>
       <body className="antialiased">
         <site-navbar />
