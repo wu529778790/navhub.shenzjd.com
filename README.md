@@ -80,7 +80,7 @@ nav_meta   { key, value }
 
 - `categories` 通过 `parent_id` 自引用构成任意深度的树（当前数据最深 5 层，14 个顶级分类，约 2757 个站点）。
 - `sites.description === "备用地址"` 表示「备用链接」，前端以灰色 chip 标记。
-- `src/data/sites.json` 为兜底种子（sitemap 生成时使用），运行时数据以 Turso 为准。
+- 运行时数据以 Turso 为准；sitemap 仅输出首页与现存分类（已删除分类的 `/c/[id]` 由 proxy 返回 410 Gone）。
 
 ## 架构
 

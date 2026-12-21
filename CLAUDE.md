@@ -39,7 +39,8 @@ page.tsx (SSR) → readNavData() reads Turso → filters tombstones → injects 
 
 ### Key Directories
 
-- `src/app/` — App Router pages and API routes (`/api/favicon`, `/api/sites/[siteId]/dead-report`, `/api/sites/dead-report-state`). `layout.tsx` (self-hosted font + ErrorBoundary), `page.tsx` (SSR), `globals.css` (theme), `robots.ts`, `sitemap.ts` (uses the `src/data/sites.json` seed). Pages are ISR (`revalidate = 21600`); report state is client-fetched so HTML has no per-anon dependency.
+- `src/app/` — App Router pages and API routes (`/api/favicon`, `/api/sites/[siteId]/dead-report`, `/api/sites/dead-report-state`, `/api/sites/[siteId]/like`). `layout.tsx` (self-hosted font + ErrorBoundary), `page.tsx` (SSR), `globals.css` (theme), `robots.ts`, `sitemap.ts` (Turso only; homepage + existing categories from `visibleCategories`, no seed fallback). Pages are ISR (`revalidate = 21600`); report state is client-fetched so HTML has no per-anon dependency.
+- **Deleted categories → 410 Gone**: `src/proxy.ts` calls `resolveCategoryStatus()` (`src/lib/server/category-status.ts`) → `classifyCategoryId()` (`src/lib/nav-tree.ts`). Tombstoned nodes, nodes under deleted ancestors, and well-formed `cat-*` ids missing from Turso (hard-deleted by full-snapshot sync) return 410 with a minimal HTML page; malformed/unknown ids pass through to 404; DB errors (null status) pass through untouched. All in-site category links come from the filtered `visibleCategories` tree (`HomeClient` also filters defensively).
 - `src/components/layout/` — `AppHeader` (logo + global search with `⌘K`), `AppLayout`.
 - `src/components/HomePage/` — `Sidebar` (recursive tree; collapsed by default, whole-row clickable, folder icon = category, link icon = leaf site), `HomeClient` (assembles header + sidebar + main: breadcrumb, Bento subcategory grid, static site board, global search), `StaticBoard` (`StaticSiteCard`: favicon + title + "备用链接" chip for `description === "备用地址"`), `BentoGrid` (`BentoSubCategoryGrid`: uniform folder cards).
 - `src/components/FaviconImage.tsx` — favicon with proxy fallback.
@@ -48,7 +49,7 @@ page.tsx (SSR) → readNavData() reads Turso → filters tombstones → injects 
 - `src/lib/runtime-policies.ts` — CSP header builder (called from proxy).
 - `src/lib/favicon-url.ts`, `src/lib/server/safe-external-fetch.ts` — favicon proxy helpers.
 - `src/lib/utils.ts` — `cn()` (clsx + tailwind-merge).
-- `src/data/sites.json` — committed seed fallback (used by sitemap; runtime data is in Turso).
+- `src/lib/nav-tree.ts` — tree helpers (`findNode` / `findPath` / `visibleCategories` / `classifyCategoryId`); `src/lib/server/category-status.ts` — server-side category URL status resolution for the proxy and category page.
 - `scripts/` — `reset-tables.mjs` (drop nav tables), `sync-standalone-assets.mjs` (run after build). Data import/update lives in the external navagent repo (`agent/sync_turso.py` writes Turso directly); the old import scripts were removed as superseded.
 
 ### Proxy & Security Headers
