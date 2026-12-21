@@ -46,6 +46,9 @@ export function countDescendantSites(node: Category): number {
  * 只滤顶层会让子层级的软删分类原样渲染——源站改编号产生的旧分类墓碑会以
  * 幽灵分类混进树里（2026-10-25：「07.AI 知识库」「09.AI 图片」等软删行与
  * 存活的 11.AI 知识库 / 06.AI 图片 同屏，编号成对重复、计数虚高）。
+ *
+ * 站内所有分类链接（Sidebar / BentoGrid / 面包屑 / sitemap / JSON-LD）都只从
+ * 这份过滤后的树生成，墓碑分类不会产生 /c/[id] 链接。
  */
 export function visibleCategories(categories: Category[]): Category[] {
   return categories
@@ -55,4 +58,35 @@ export function visibleCategories(categories: Category[]): Category[] {
       sites: c.sites.filter((s: Site) => !s._deleted),
       children: c.children ? visibleCategories(c.children) : c.children,
     }));
+}
+
+/** 分类页 id 形态：现存与历史归档的分类均为 cat-xxxx（小写字母/数字/连字符） */
+const CATEGORY_ID_PATTERN = /^cat-[a-z0-9][a-z0-9-]*$/;
+
+export type CategoryStatus =
+  | { status: "live"; node: Category }
+  | { status: "gone" }
+  | { status: "missing" };
+
+/**
+ * 判定分类页 /c/[id] 的状态（纯函数）。
+ * - live：存在且自身与祖先链都未墓碑 → 正常渲染；
+ * - gone：永久删除 → 410 Gone：
+ *   · 命中墓碑节点，或位于已删祖先下（visibleCategories 已不展示）；
+ *   · 或表中已无该行但 id 仍是合法分类形态——navagent 全量快照同步会直接硬删
+ *     已删分类、不保留墓碑行（Search Console 里约 330 条历史 /c/cat-* 404 即此类）；
+ * - missing：非法/不存在的 id → 交由页面 404。
+ */
+export function classifyCategoryId(
+  categories: Category[],
+  id: string | null | undefined
+): CategoryStatus {
+  if (!id) return { status: "missing" };
+  const path = findPath(categories, id);
+  if (path.length > 0) {
+    if (path.some((c) => c._deleted)) return { status: "gone" };
+    return { status: "live", node: path[path.length - 1] };
+  }
+  if (CATEGORY_ID_PATTERN.test(id)) return { status: "gone" };
+  return { status: "missing" };
 }
