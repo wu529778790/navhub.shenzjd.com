@@ -8,7 +8,7 @@
  *   页面不再依赖 per-anon cookie → HTML 可缓存/CDN 直出；数据更新后重启容器重建；
  * - generateMetadata 动态 title/description + canonical；
  * - JSON-LD：BreadcrumbList + ItemList 结构化数据；
- * - 分类不存在或为墓碑 → 404。
+ * - 分类不存在 → 404；已永久删除的分类由 src/proxy.ts 返回 410（判定见 nav-tree 的 classifyCategoryId）；
  */
 
 import type { Metadata } from "next";
@@ -16,7 +16,12 @@ import { notFound } from "next/navigation";
 import { readNavData } from "@/lib/server/turso";
 import { getReportCounts } from "@/lib/server/reports";
 import { getLikeCounts } from "@/lib/server/likes";
-import { findNode, findPath, countDescendantSites, visibleCategories } from "@/lib/nav-tree";
+import {
+  classifyCategoryId,
+  findPath,
+  countDescendantSites,
+  visibleCategories,
+} from "@/lib/nav-tree";
 import { stripTopPrefix } from "@/lib/format";
 import HomeClient from "@/components/HomePage/HomeClient";
 import type { Category } from "@/types";
@@ -29,7 +34,11 @@ interface CategoryPageProps {
   params: Promise<{ id: string }>;
 }
 
-/** 读取导航数据并定位分类；不存在 / 墓碑返回 null */
+/**
+ * 读取导航数据并定位分类；不存在 / 墓碑 / 祖先已删返回 null。
+ * 只渲染 visibleCategories 树内的存活节点：祖先已删的子节点即使自身未打标，
+ * 也不应通过 /c/[id] 直接访问（proxy 同样按 gone 返回 410）。
+ */
 async function loadCategory(
   id: string
 ): Promise<{ node: Category; categories: Category[] } | null> {
@@ -41,9 +50,9 @@ async function loadCategory(
     return null;
   }
   if (!data) return null;
-  const node = findNode(data.categories, id);
-  if (!node || node._deleted) return null;
-  return { node, categories: visibleCategories(data.categories) };
+  const result = classifyCategoryId(data.categories, id);
+  if (result.status !== "live") return null;
+  return { node: result.node, categories: visibleCategories(data.categories) };
 }
 
 /** 分类页 BreadcrumbList + ItemList 结构化数据 */
