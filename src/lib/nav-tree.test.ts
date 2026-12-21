@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countDescendantSites, findNode, findPath, visibleCategories } from "@/lib/nav-tree";
+import {
+  classifyCategoryId,
+  countDescendantSites,
+  findNode,
+  findPath,
+  visibleCategories,
+} from "@/lib/nav-tree";
 import type { Category } from "@/types";
 
 function makeTree(): Category[] {
@@ -67,6 +73,58 @@ describe("countDescendantSites", () => {
   it("统计含子孙的全部站点", () => {
     expect(countDescendantSites(makeTree()[0])).toBe(3);
     expect(countDescendantSites(makeTree()[1])).toBe(1);
+  });
+});
+
+describe("classifyCategoryId", () => {
+  const tree = [
+    {
+      id: "cat-live0001",
+      name: "存活",
+      sort: 0,
+      sites: [],
+      children: [
+        { id: "cat-live0002", name: "存活子类", sort: 0, sites: [] },
+        {
+          id: "cat-dead0001",
+          name: "已删子类",
+          sort: 1,
+          sites: [],
+          _deleted: true,
+          children: [{ id: "cat-under001", name: "已删下的子类", sort: 0, sites: [] }],
+        },
+      ],
+    },
+    { id: "cat-dead0002", name: "已删顶级", sort: 1, sites: [], _deleted: true },
+  ] satisfies Category[];
+
+  it("存活分类（含深层）返回 live 节点", () => {
+    const top = classifyCategoryId(tree, "cat-live0001");
+    expect(top.status).toBe("live");
+    if (top.status === "live") expect(top.node.id).toBe("cat-live0001");
+
+    const child = classifyCategoryId(tree, "cat-live0002");
+    expect(child.status).toBe("live");
+    if (child.status === "live") expect(child.node.id).toBe("cat-live0002");
+  });
+
+  it("墓碑分类及已删祖先下的节点返回 gone", () => {
+    expect(classifyCategoryId(tree, "cat-dead0001").status).toBe("gone");
+    expect(classifyCategoryId(tree, "cat-dead0002").status).toBe("gone");
+    expect(classifyCategoryId(tree, "cat-under001").status).toBe("gone");
+  });
+
+  it("数据中已不存在的 cat-* 分类视为永久删除（gone）", () => {
+    expect(classifyCategoryId(tree, "cat-gone0001").status).toBe("gone");
+    expect(classifyCategoryId([], "cat-gone0001").status).toBe("gone");
+  });
+
+  it("非分类形态或空 id 返回 missing", () => {
+    expect(classifyCategoryId(tree, "default").status).toBe("missing");
+    expect(classifyCategoryId(tree, "not-a-category").status).toBe("missing");
+    expect(classifyCategoryId(tree, "").status).toBe("missing");
+    expect(classifyCategoryId(tree, null).status).toBe("missing");
+    expect(classifyCategoryId(tree, "cat-UPPER").status).toBe("missing");
   });
 });
 
