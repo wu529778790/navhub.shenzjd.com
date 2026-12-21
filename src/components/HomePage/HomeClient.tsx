@@ -20,7 +20,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { Sidebar } from "@/components/HomePage/Sidebar";
 import { StaticBoard } from "@/components/HomePage/StaticBoard";
 import { BentoSubCategoryGrid } from "@/components/HomePage/BentoGrid";
-import { findNode, findPath, countDescendantSites } from "@/lib/nav-tree";
+import { findNode, findPath, countDescendantSites, visibleCategories } from "@/lib/nav-tree";
 import { formatTopCategoryName } from "@/lib/format";
 import type { Category, Site } from "@/types";
 
@@ -202,7 +202,9 @@ export default function HomeClient({
   /** 全站点赞数（全局聚合，SSR 注入；用户已赞状态由 StaticBoard 客户端拉取） */
   initialLikeCounts?: Record<string, number>;
 }) {
-  const categories = initialSites;
+  // 防御性过滤墓碑：服务端已传 visibleCategories 结果，这里再兜一层，
+  // 保证树 / Bento 卡片 / 面包屑 / 搜索结果永远不会为已删分类生成 /c/[id] 链接
+  const categories = useMemo(() => visibleCategories(initialSites), [initialSites]);
 
   // 当前分类：本地 state（2026-08-24 零请求导航）。直达 /c/[id] 时由 SSR props 初始化；
   // 站内导航本地切换 + history.pushState 同步 URL，不再整页刷新。
