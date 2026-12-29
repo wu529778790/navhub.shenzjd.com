@@ -56,6 +56,8 @@ page.tsx (SSR) → readNavData() reads Turso → filters tombstones → injects 
 
 Proxy lives at `src/proxy.ts` (Next 16 convention, was `middleware.ts`; not root-level). It sets CSP, HSTS, X-Frame-Options, Referrer-Policy, and Permissions-Policy on all non-static responses. CSP is dynamically built via `buildContentSecurityPolicy()` from `src/lib/runtime-policies.ts`.
 
+The proxy first runs `src/lib/scanner-guard.ts`: it returns 403 to known scanner IPs (matched in the `X-Forwarded-For` chain, since `remote_addr` is the EdgeOne edge node), requests carrying a forged `Next-Action` header (the site has no Server Actions), and any path outside the site route whitelist (`/`, `/c/*`, `/api/sites/*`, `/api/favicon`, `/api/revalidate-nav`, `/robots.txt`, `/sitemap.xml`, `/_next/*`).
+
 ### Deployment
 
 Build uses Next.js standalone output (`output: "standalone"` in `next.config.ts`). The `npm run build` script runs `scripts/sync-standalone-assets.mjs` after `next build` to copy static assets into the standalone directory. Docker image (`Dockerfile`) uses multi-stage build and runs `node server.js`. CI deploys via SSH to the production server.

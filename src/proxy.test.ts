@@ -8,8 +8,12 @@ vi.mock("@/lib/server/category-status", () => ({ resolveCategoryStatus: resolveM
 
 import { proxy } from "@/proxy";
 
-function makeRequest(path: string, method = "GET"): NextRequest {
-  return new NextRequest(new URL(path, "https://navhub.shenzjd.com"), { method });
+function makeRequest(
+  path: string,
+  method = "GET",
+  headers: Record<string, string> = {}
+): NextRequest {
+  return new NextRequest(new URL(path, "https://navhub.shenzjd.com"), { method, headers });
 }
 
 describe("proxy /c/[id] 410 Gone", () => {
@@ -78,5 +82,51 @@ describe("proxy /c/[id] 410 Gone", () => {
     expect(resolveMock).not.toHaveBeenCalled();
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
+  });
+});
+
+describe("proxy 扫描器拦截", () => {
+  beforeEach(() => {
+    resolveMock.mockReset();
+  });
+
+  it("探测路径返回 403，不进入渲染且不回查分类状态", async () => {
+    const response = await proxy(makeRequest("/.env"));
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("content-security-policy")).toBeTruthy();
+    expect(resolveMock).not.toHaveBeenCalled();
+  });
+
+  it("HEAD 探测请求返回 403 且无响应体", async () => {
+    const response = await proxy(makeRequest("/wp-login.php", "HEAD"));
+
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe("");
+  });
+
+  it("伪造 Next-Action 的 POST 请求返回 403（不再触发 Server Action 报错）", async () => {
+    const response = await proxy(makeRequest("/", "POST", { "next-action": "x" }));
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+  });
+
+  it("已拉黑的扫描 IP 访问合法路径也返回 403", async () => {
+    const response = await proxy(
+      makeRequest("/", "GET", { "x-forwarded-for": "91.92.47.248, 43.152.27.162" })
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("普通客户端访问合法路径正常放行", async () => {
+    const response = await proxy(
+      makeRequest("/", "GET", { "x-forwarded-for": "223.104.1.2, 43.152.27.162" })
+    );
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 });

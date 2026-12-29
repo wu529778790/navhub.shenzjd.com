@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { buildContentSecurityPolicy } from "@/lib/runtime-policies";
+import { isBlockedScannerRequest } from "@/lib/scanner-guard";
 import { resolveCategoryStatus } from "@/lib/server/category-status";
 
 const PAGE_CACHE_CONTROL = "public, s-maxage=86400, stale-while-revalidate=86400";
@@ -66,8 +67,26 @@ function goneResponse(isHead: boolean): NextResponse {
   return response;
 }
 
+/** 扫描探测/白名单外路径的 403 响应（不进入页面渲染，避免刷 404 与错误日志） */
+function forbiddenResponse(isHead: boolean): NextResponse {
+  const response = new NextResponse(isHead ? null : "Forbidden", {
+    status: 403,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+  applySecurityHeaders(response);
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // 入口拦截：扫描 IP / 伪造 Next-Action 探测 / 非白名单路径（见 scanner-guard.ts）
+  if (isBlockedScannerRequest(pathname, request.headers)) {
+    return forbiddenResponse(request.method === "HEAD");
+  }
 
   // 永久删除的分类返回 410 而非 404。数据不可用（null）时不拦截，交给页面按原逻辑处理，
   // 避免数据库故障误伤现存分类。仅 GET/HEAD 需要判定。
