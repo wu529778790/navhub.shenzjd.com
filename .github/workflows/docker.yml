@@ -124,8 +124,11 @@ jobs:
             sudo docker run -d \
               --name navhub.shenzjd.com \
               --restart unless-stopped \
+              --memory 256m \
+              --memory-swap 512m \
               -e NODE_ENV=production \
               -e HOSTNAME=0.0.0.0 \
+              -e NODE_OPTIONS=--max-old-space-size=192 \
               --env-file "$ENV_FILE" \
               -p 5271:3000 \
               -v navhub_data:/app/data \
